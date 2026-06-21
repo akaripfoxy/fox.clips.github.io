@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoxClips</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0a0f; --surface: #111118; --border: #1e1e2e;
+      --accent: #ff4d00; --text: #f0f0f0; --muted: #888;
+      --football: #ff4d00; --anime: #9b5de5; --blue: #2563eb; --red: #e53e3e;
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; }
+
+    /* NAV */
+    nav {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; background: rgba(10,10,15,0.95);
+      backdrop-filter: blur(12px); z-index: 100;
+    }
+    .hamburger {
+      background: none; border: none; cursor: pointer; padding: 4px;
+      display: flex; flex-direction: column; gap: 5px; flex-shrink: 0;
+    }
+    .hamburger span { display: block; width: 22px; height: 2px; background: var(--text); border-radius: 2px; }
+    .logo { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 2px; flex: 1; }
+    .logo span { color: var(--accent); }
+
+    /* LEFT SIDEBAR - Reddit style */
+    .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; }
+    .sidebar-overlay.open { display: block; }
+    .sidebar {
+      position: fixed; top: 0; left: -280px; width: 280px; height: 100vh;
+      background: #0e0e14; border-right: 1px solid var(--border);
+      z-index: 201; transition: left 0.25s ease; overflow-y: auto; padding-bottom: 40px;
+    }
+    .sidebar.open { left: 0; }
+    .sidebar-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 16px 14px; border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; }
+    .sidebar-logo span { color: var(--accent); }
+    .sidebar-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; }
+    .sidebar-close:hover { color: var(--text); }
+
+    .sidebar-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px; color: var(--text); font-size: 15px; font-weight: 500;
+      cursor: pointer; border: none; background: none; width: 100%; text-align: left;
+      transition: background 0.12s;
+    }
+    .sidebar-item:hover { background: rgba(255,255,255,0.04); }
+    .sidebar-item.active { color: var(--accent); }
+    .sidebar-item svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+    .sidebar-divider { height: 1px; background: var(--border); margin: 6px 0; }
+
+    /* Expandable category row */
+    .sidebar-category-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; cursor: pointer; border: none; background: none;
+      width: 100%; color: var(--text); font-size: 15px; font-weight: 600;
+      transition: background 0.12s;
+    }
+    .sidebar-category-header:hover { background: rgba(255,255,255,0.04); }
+    .sidebar-category-header .cat-left { display: flex; align-items: center; gap: 12px; }
+    .sidebar-category-header .arrow { font-size: 12px; color: var(--muted); transition: transform 0.2s; }
+    .sidebar-category-header.expanded .arrow { transform: rotate(180deg); }
+
+    .sidebar-category-body { display: none; }
+    .sidebar-category-body.open { display: block; }
+
+    .sidebar-tag-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px 10px 44px; color: var(--muted); font-size: 13px;
+      cursor: pointer; border: none; background: none; width: 100%; text-align: left;
+      transition: background 0.12s, color 0.12s;
+    }
+    .sidebar-tag-item:hover { background: rgba(255,255,255,0.03); color: var(--text); }
+    .sidebar-tag-item.active { color: var(--accent); }
+    .sidebar-tag-item.anime-tag.active { color: var(--anime); }
+
+    /* FAB */
+    .fab {
+      position: fixed; bottom: 24px; right: 20px; z-index: 150;
+      width: 56px; height: 56px; border-radius: 50%;
+      background: var(--accent); border: none; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(255,77,0,0.4);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; color: white; line-height: 1;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .fab:hover { transform: scale(1.08); }
+
+    /* HERO */
+    .hero { padding: 40px 16px 24px; text-align: center; position: relative; overflow: hidden; }
+    .hero::before {
+      content: ''; position: absolute; top: -60px; left: 50%; transform: translateX(-50%);
+      width: 500px; height: 250px;
+      background: radial-gradient(ellipse, rgba(255,77,0,0.1) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-eyebrow { font-size: 10px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+    .hero h1 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(48px, 12vw, 88px); line-height: 0.95; letter-spacing: 3px; margin-bottom: 12px; }
+    .hero h1 em { font-style: normal; -webkit-text-stroke: 1px var(--accent); color: transparent; }
+    .hero p { color: var(--muted); font-size: 13px; max-width: 320px; margin: 0 auto 24px; line-height: 1.6; }
+
+    /* SEARCH ROW */
+    .search-row { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: 0 auto; padding: 0 16px; }
+    .search-wrap { flex: 1; position: relative; }
+    .search-wrap input {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 44px 12px 16px; color: var(--text);
+      font-family: 'Inter', sans-serif; font-size: 14px; outline: none; transition: border-color 0.15s;
+    }
+    .search-wrap input::placeholder { color: var(--muted); }
+    .search-wrap input:focus { border-color: var(--accent); }
+    .search-icon { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; pointer-events: none; }
+
+    /* FILTER BUTTON */
+    .filter-btn {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--blue); border: none; border-radius: 8px;
+      padding: 11px 14px; color: white; font-family: 'Inter', sans-serif;
+      font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      transition: opacity 0.15s; flex-shrink: 0;
+    }
+    .filter-btn:hover { opacity: 0.88; }
+
+    /* FILTER DRAWER */
+    .filter-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 200; }
+    .filter-overlay.open { display: block; }
+    .filter-drawer {
+      display: none; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 92%; max-width: 480px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 20px 20px 0 0;
+      padding: 20px 20px 32px; z-index: 201;
+    }
+    .filter-drawer.open { display: block; }
+    .drawer-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+    .drawer-title { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 1px; margin-bottom: 20px; }
+    .drawer-section { margin-bottom: 20px; }
+    .drawer-section-label { font-size: 10px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .drawer-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .drawer-chip {
+      padding: 7px 16px; border-radius: 999px; border: 1px solid var(--border);
+      background: transparent; color: var(--muted); font-family: 'Inter', sans-serif;
+      font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s;
+    }
+    .drawer-chip.active { color: var(--text); border-color: var(--accent); background: rgba(255,77,0,0.1); }
+    .drawer-chip.anime-chip.active { border-color: var(--anime); background: rgba(155,93,229,0.1); }
+    .drawer-chip:hover { color: var(--text); }
+    .drawer-close { width: 100%; margin-top: 8px; padding: 13px; background: var(--blue); border: none; border-radius: 10px; color: white; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+    /* ACTIVE FILTERS */
+    .active-filters { display: none; gap: 6px; padding: 10px 16px 0; flex-wrap: wrap; }
+    .active-filters.show { display: flex; }
+    .active-tag {
+      display: flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255,77,0,0.12); border: 1px solid var(--accent); color: var(--accent); font-size: 11px; font-weight: 600;
+    }
+    .active-tag button { background: none; border: none; color: var(--accent); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 0 0 2px; }
+
+    /* SECTION LABEL */
+    .section-label { padding: 16px 16px 12px; font-size: 10px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* GRID */
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 0 16px 100px; }
+    @media (min-width: 480px) { .grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+    @media (min-width: 700px) { .grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; padding: 0 24px 100px; } }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; transition: transform 0.15s, border-color 0.15s; }
+    .card:hover { transform: translateY(-2px); border-color: #333; }
+    .card-thumb { width: 100%; aspect-ratio: 16/9; position: relative; display: flex; align-items: center; justify-content: center; }
+    .card-thumb.hidden { display: none; }
+    .card-play { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.15); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; transition: background 0.15s; z-index: 1; }
+    .card:hover .card-play { background: rgba(255,77,0,0.55); }
+    .card-duration { position: absolute; bottom: 7px; right: 7px; background: rgba(0,0,0,0.72); color: white; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; }
+    .card-category-dot { position: absolute; top: 8px; left: 8px; width: 7px; height: 7px; border-radius: 50%; }
+    .dot-football { background: var(--football); }
+    .dot-anime { background: var(--anime); }
+    .card-video { width: 100%; aspect-ratio: 16/9; display: none; background: #000; }
+    .card-video.visible { display: block; }
+    .card-body { padding: 10px 12px 12px; }
+    .card-title { font-size: 12px; font-weight: 600; margin-bottom: 6px; line-height: 1.3; }
+    .card-meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .card-tag { font-size: 9px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; padding: 2px 7px; border-radius: 4px; }
+    .tag-football { background: rgba(255,77,0,0.15); color: var(--football); }
+    .tag-anime { background: rgba(155,93,229,0.15); color: var(--anime); }
+    .card-submitter { font-size: 10px; color: var(--muted); }
+    .card-actions { display: flex; gap: 6px; }
+    .btn-download { flex: 1; padding: 7px 6px; background: var(--red); border: none; border-radius: 6px; color: white; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 4px; transition: opacity 0.15s; }
+    .btn-download:hover { opacity: 0.85; }
+    .btn-copy { padding: 7px 10px; background: transparent; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: border-color 0.15s; flex-shrink: 0; }
+    .btn-copy:hover { border-color: #555; }
+    .btn-copy svg { width: 14px; height: 14px; }
+
+    /* MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); z-index: 300; align-items: flex-end; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 20px 20px 0 0; width: 100%; max-width: 480px; padding: 24px 20px 36px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 1px; }
+    .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+    .modal-close:hover { color: var(--text); }
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 5px; letter-spacing: 0.5px; }
+    .form-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; outline: none; transition: border-color 0.15s; }
+    .form-input:focus { border-color: var(--accent); }
+    .form-select { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; outline: none; cursor: pointer; appearance: none; }
+    .submit-btn { width: 100%; padding: 13px; background: var(--accent); border: none; border-radius: 8px; color: white; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; transition: opacity 0.15s; }
+    .submit-btn:hover { opacity: 0.85; }
+
+    /* TOAST */
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1a1a2e; border: 1px solid var(--border); color: var(--text); padding: 11px 18px; border-radius: 8px; font-size: 13px; font-weight: 500; z-index: 400; transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1); white-space: nowrap; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    .empty { text-align: center; padding: 60px 16px; color: var(--muted); display: none; }
+    .empty-icon { font-size: 36px; margin-bottom: 12px; }
+    .empty p { font-size: 13px; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <button class="hamburger" onclick="openSidebar()">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="logo">FOX<span>CLIPS</span></div>
+</nav>
+
+<!-- SIDEBAR -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <span class="sidebar-logo">FOX<span>CLIPS</span></span>
+    <button class="sidebar-close" onclick="closeSidebar()">✕</button>
+  </div>
+
+  <button class="sidebar-item" onclick="selectCategory('all'); closeSidebar();">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+    All Clips
+  </button>
+
+  <div class="sidebar-divider"></div>
+
+  <!-- Football expandable -->
+  <button class="sidebar-category-header" id="footballHeader" onclick="toggleCategory('football')">
+    <span class="cat-left">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 6.32 16.17M5.68 5.83A10 10 0 0 1 12 2"/></svg>
+      Football
+    </span>
+    <span class="arrow">▼</span>
+  </button>
+  <div class="sidebar-category-body" id="footballBody">
+    <button class="sidebar-tag-item" data-tag="goals" onclick="selectTag('goals', this)">⚽ Goals</button>
+    <button class="sidebar-tag-item" data-tag="skills" onclick="selectTag('skills', this)">🎯 Skills</button>
+    <button class="sidebar-tag-item" data-tag="celebrations" onclick="selectTag('celebrations', this)">🎉 Celebrations</button>
+  </div>
+
+  <div class="sidebar-divider"></div>
+
+  <!-- Anime expandable -->
+  <button class="sidebar-category-header" id="animeHeader" onclick="toggleCategory('anime')">
+    <span class="cat-left">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+      Anime
+    </span>
+    <span class="arrow">▼</span>
+  </button>
+  <div class="sidebar-category-body" id="animeBody">
+    <button class="sidebar-tag-item anime-tag" data-tag="fights" onclick="selectTag('fights', this)">⚔️ Fights</button>
+    <button class="sidebar-tag-item anime-tag" data-tag="moments" onclick="selectTag('moments', this)">✨ Moments</button>
+    <button class="sidebar-tag-item anime-tag" data-tag="sakuga" onclick="selectTag('sakuga', this)">🎨 Sakuga</button>
+  </div>
+</div>
+
+<section class="hero">
+  <p class="hero-eyebrow">For Editors, By Editors</p>
+  <h1>CLIP<br><em>VAULT</em></h1>
+  <p>Community-sourced clips for football and anime edits.</p>
+  <div class="search-row">
+    <div class="search-wrap">
+      <input type="text" id="searchInput" placeholder="Search clips, players, anime..." oninput="handleSearch()" />
+      <span class="search-icon">🔍</span>
+    </div>
+    <button class="filter-btn" onclick="openFilterDrawer()">☰ Filter</button>
+  </div>
+</section>
+
+<div class="active-filters" id="activeFilters"></div>
+<div class="section-label" id="sectionLabel">All Clips</div>
+<div class="grid" id="grid"></div>
+<div class="empty" id="emptyState">
+  <div class="empty-icon">📭</div>
+  <p>No clips found. Try a different filter or submit one!</p>
+</div>
+
+<!-- FILTER DRAWER -->
+<div class="filter-overlay" id="filterOverlay" onclick="closeFilterDrawer()"></div>
+<div class="filter-drawer" id="filterDrawer">
+  <div class="drawer-handle"></div>
+  <div class="drawer-title">FILTERS</div>
+  <div class="drawer-section" id="drawerFootball">
+    <div class="drawer-section-label">⚽ Football</div>
+    <div class="drawer-chips">
+      <button class="drawer-chip" data-tag="goals" onclick="toggleDrawerChip(this)">Goals</button>
+      <button class="drawer-chip" data-tag="skills" onclick="toggleDrawerChip(this)">Skills</button>
+      <button class="drawer-chip" data-tag="celebrations" onclick="toggleDrawerChip(this)">Celebrations</button>
+    </div>
+  </div>
+  <div class="drawer-section" id="drawerAnime">
+    <div class="drawer-section-label">🎌 Anime</div>
+    <div class="drawer-chips">
+      <button class="drawer-chip anime-chip" data-tag="fights" onclick="toggleDrawerChip(this)">Fights</button>
+      <button class="drawer-chip anime-chip" data-tag="moments" onclick="toggleDrawerChip(this)">Moments</button>
+      <button class="drawer-chip anime-chip" data-tag="sakuga" onclick="toggleDrawerChip(this)">Sakuga</button>
+    </div>
+  </div>
+  <button class="drawer-close" onclick="closeFilterDrawer()">Done</button>
+</div>
+
+<!-- SUBMIT MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">SUBMIT CLIP</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Clip Title</label>
+      <input class="form-input" id="clipTitle" placeholder="e.g. Ronaldo bicycle kick vs Juventus" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Mega.nz Link</label>
+      <input class="form-input" id="clipLink" placeholder="https://mega.nz/file/..." />
+      <div style="font-size:11px;color:var(--muted);margin-top:5px;">Upload to <a href="https://mega.nz" target="_blank" style="color:var(--accent);text-decoration:none;">mega.nz</a> first, then paste link.</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Category</label>
+      <select class="form-select" id="clipCategory">
+        <option value="football">Football</option>
+        <option value="anime">Anime</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Tag</label>
+      <select class="form-select" id="clipTag">
+        <option value="goals">Goals</option>
+        <option value="skills">Skills</option>
+        <option value="celebrations">Celebrations</option>
+        <option value="fights">Fights</option>
+        <option value="moments">Moments</option>
+        <option value="sakuga">Sakuga</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Duration</label>
+      <input class="form-input" id="clipDuration" placeholder="e.g. 0:12" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Your Name (optional)</label>
+      <input class="form-input" id="clipSubmitter" placeholder="e.g. editor_fox" />
+    </div>
+    <button class="submit-btn" onclick="submitClip()">Submit Clip</button>
+  </div>
+</div>
+
+<button class="fab" onclick="openModal()">+</button>
+<div class="toast" id="toast"></div>
+
+<script>
+  let clips = [];
+  let activeCategory = 'all';
+  let activeTags = new Set();
+  let searchQuery = '';
+
+  // SIDEBAR
+  function openSidebar() {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('sidebarOverlay').classList.add('open');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  }
+
+  function toggleCategory(cat) {
+    const header = document.getElementById(cat + 'Header');
+    const body = document.getElementById(cat + 'Body');
+    header.classList.toggle('expanded');
+    body.classList.toggle('open');
+  }
+
+  function selectCategory(cat) {
+    activeCategory = cat;
+    activeTags.clear();
+    document.querySelectorAll('.sidebar-tag-item').forEach(i => i.classList.remove('active'));
+    document.querySelectorAll('.drawer-chip').forEach(c => c.classList.remove('active'));
+    const labels = { all:'All Clips', football:'Football Clips', anime:'Anime Clips' };
+    document.getElementById('sectionLabel').textContent = labels[cat] || 'All Clips';
+    updateActiveFiltersBar();
+    renderGrid();
+  }
+
+  function selectTag(tag, btn) {
+    // Toggle tag
+    if (activeTags.has(tag)) {
+      activeTags.delete(tag);
+      btn.classList.remove('active');
+    } else {
+      activeTags.add(tag);
+      btn.classList.add('active');
+    }
+    // Also sync drawer chips
+    document.querySelectorAll('.drawer-chip').forEach(c => {
+      if (c.dataset.tag === tag) c.classList.toggle('active', activeTags.has(tag));
+    });
+    updateActiveFiltersBar();
+    renderGrid();
+    closeSidebar();
+  }
+
+  // FILTER DRAWER
+  function openFilterDrawer() {
+    document.getElementById('filterOverlay').classList.add('open');
+    document.getElementById('filterDrawer').classList.add('open');
+  }
+  function closeFilterDrawer() {
+    document.getElementById('filterOverlay').classList.remove('open');
+    document.getElementById('filterDrawer').classList.remove('open');
+  }
+
+  function toggleDrawerChip(btn) {
+    const tag = btn.dataset.tag;
+    if (activeTags.has(tag)) { activeTags.delete(tag); btn.classList.remove('active'); }
+    else { activeTags.add(tag); btn.classList.add('active'); }
+    // Sync sidebar
+    document.querySelectorAll('.sidebar-tag-item').forEach(i => {
+      if (i.dataset.tag === tag) i.classList.toggle('active', activeTags.has(tag));
+    });
+    updateActiveFiltersBar();
+    renderGrid();
+  }
+
+  function updateActiveFiltersBar() {
+    const bar = document.getElementById('activeFilters');
+    if (activeTags.size === 0) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
+    bar.classList.add('show');
+    bar.innerHTML = [...activeTags].map(t => `
+      <span class="active-tag">${t}<button onclick="removeTag('${t}')">×</button></span>`).join('');
+  }
+
+  function removeTag(tag) {
+    activeTags.delete(tag);
+    document.querySelectorAll('.drawer-chip, .sidebar-tag-item').forEach(c => {
+      if (c.dataset.tag === tag) c.classList.remove('active');
+    });
+    updateActiveFiltersBar();
+    renderGrid();
+  }
+
+  function handleSearch() { searchQuery = document.getElementById('searchInput').value; renderGrid(); }
+
+  function getThumbStyle(clip) {
+    const colors = clip.category === 'football' ? ['#ff4d00','#1a0800'] : ['#9b5de5','#0a0015'];
+    return `background: linear-gradient(135deg, ${colors[0]}22, ${colors[1]})`;
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('grid');
+    const empty = document.getElementById('emptyState');
+    let filtered = clips.filter(c => {
+      const catMatch = activeCategory === 'all' || c.category === activeCategory;
+      const tagMatch = activeTags.size === 0 || activeTags.has(c.tag);
+      const searchMatch = !searchQuery || c.title.toLowerCase().includes(searchQuery.toLowerCase());
+      return catMatch && tagMatch && searchMatch;
+    });
+    grid.innerHTML = '';
+    empty.style.display = filtered.length === 0 ? 'block' : 'none';
+    filtered.forEach(clip => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const isFootball = clip.category === 'football';
+      card.innerHTML = `
+        <div class="card-thumb" id="thumb-${clip.id}" style="${getThumbStyle(clip)}">
+          <span class="card-category-dot ${isFootball ? 'dot-football' : 'dot-anime'}"></span>
+          <div class="card-play" onclick="previewClip(${clip.id}, '${clip.link}')">▶</div>
+          <span class="card-duration">${clip.duration}</span>
+        </div>
+        <video class="card-video" id="video-${clip.id}" controls></video>
+        <div class="card-body">
+          <div class="card-title">${clip.title}</div>
+          <div class="card-meta">
+            <span class="card-tag ${isFootball ? 'tag-football' : 'tag-anime'}">${clip.tag}</span>
+            <span class="card-submitter">by ${clip.submitter}</span>
+          </div>
+          <div class="card-actions">
+            <a class="btn-download" href="${clip.link}" target="_blank">⬇ Download</a>
+            <button class="btn-copy" onclick="copyLink('${clip.link}')" title="Copy link">
+              <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2"/>
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+              </svg>
+            </button>
+          </div>
+        </div>`;
+      grid.appendChild(card);
+    });
+  }
+
+  function previewClip(id, link) {
+    const video = document.getElementById('video-' + id);
+    const thumb = document.getElementById('thumb-' + id);
+    if (link.includes('mega.nz') || link.includes('youtube.com') || link.includes('sakuga.video')) {
+      window.open(link, '_blank'); return;
+    }
+    video.src = link; video.classList.add('visible'); thumb.classList.add('hidden'); video.play();
+  }
+
+  function copyLink(link) { navigator.clipboard.writeText(link).then(() => showToast('Link copied!')); }
+  function openModal() { document.getElementById('modalOverlay').classList.add('open'); }
+  function closeModal() { document.getElementById('modalOverlay').classList.remove('open'); }
+  function handleOverlayClick(e) { if (e.target === document.getElementById('modalOverlay')) closeModal(); }
+
+  function submitClip() {
+    const title = document.getElementById('clipTitle').value.trim();
+    const link = document.getElementById('clipLink').value.trim();
+    const category = document.getElementById('clipCategory').value;
+    const tag = document.getElementById('clipTag').value;
+    const duration = document.getElementById('clipDuration').value.trim() || '0:10';
+    const submitter = document.getElementById('clipSubmitter').value.trim() || 'anonymous';
+    if (!title || !link) { showToast('Fill in title and link!'); return; }
+    clips.unshift({ id: Date.now(), title, category, tag, duration, link, submitter });
+    closeModal();
+    renderGrid();
+    showToast('Clip submitted! 🔥');
+    ['clipTitle','clipLink','clipDuration','clipSubmitter'].forEach(id => document.getElementById(id).value = '');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  renderGrid();
+</script>
+</body>
+</html>
